@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ML artifacts
+*.pkl
+*.joblib
+
+# Database
+*.db
+
+# Node / frontend
+node_modules/
+
+# Env files
+.env
+
+# OS junk
+.DS_Store

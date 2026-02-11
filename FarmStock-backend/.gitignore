@@ -1,0 +1,8 @@
+node_modules/
+.env
+__pycache__/
+*.pkl
+*.db
+venv/
+ml/venv/
+ml/data/
