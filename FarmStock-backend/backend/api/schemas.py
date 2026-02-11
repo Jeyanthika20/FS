@@ -1,15 +1,30 @@
 from pydantic import BaseModel, Field, EmailStr
 from datetime import datetime
+from typing import Optional
 
 # -------- Auth --------
 
 class RegisterSchema(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6)
+    role: str = Field(..., description="farmer, buyer, or supplier")
 
-class TokenSchema(BaseModel):
+class LoginSchema(BaseModel):
+    email: EmailStr
+    password: str
+
+class UserOut(BaseModel):
+    id: int
+    email: EmailStr
+    role: str
+
+class AuthResponse(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    user: UserOut
+
+class VerifyResponse(BaseModel):
+    success: bool
+    user: UserOut
 
 # -------- Prediction Input --------
 

@@ -1,31 +1,80 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
-import ProtectedRoute from './components/auth/ProtectedRoute';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { AuthProvider } from './context/AuthProvider';
+import ProtectedRoute from './components/auth/ProtectedRoute';
+import RoleRedirect from './components/auth/RoleRedirect';
 
-// Pages
+// Public Pages
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+
+// Farmer Pages
 import FarmerDashboard from './pages/farmer/FarmerDashboard';
 import AddProduct from './pages/farmer/AddProduct';
 import MyProducts from './pages/farmer/MyProducts';
-import PredictPrice from './pages/farmer/PredictPrice'; // ADD THIS
+import PredictPrice from './pages/farmer/PredictPrice';
+
+// Buyer Pages
 import BuyerDashboard from './pages/buyer/BuyerDashboard';
 import Marketplace from './pages/buyer/Marketplace';
+
+// Supplier Pages
 import SupplierDashboard from './pages/supplier/SupplierDashboard';
 
 function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Toaster position="top-right" />
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+    <AuthProvider>
+      <Router>
+        {/* Toast Notifications */}
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 3000,
+            style: {
+              background: '#363636',
+              color: '#fff',
+            },
+            success: {
+              duration: 3000,
+              iconTheme: {
+                primary: '#10b981',
+                secondary: '#fff',
+              },
+            },
+            error: {
+              duration: 4000,
+              iconTheme: {
+                primary: '#ef4444',
+                secondary: '#fff',
+              },
+            },
+          }}
+        />
 
-          {/* Farmer Routes */}
+        <Routes>
+          {/* Public */}
+          <Route path="/" element={<LandingPage />} />
+
+          {/* Auth (redirect logged-in users away) */}
+          <Route
+            path="/login"
+            element={
+              <RoleRedirect>
+                <LoginPage />
+              </RoleRedirect>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <RoleRedirect>
+                <RegisterPage />
+              </RoleRedirect>
+            }
+          />
+
+          {/* Farmer */}
           <Route
             path="/farmer/dashboard"
             element={
@@ -50,7 +99,6 @@ function App() {
               </ProtectedRoute>
             }
           />
-          {/* ADD THIS NEW ROUTE */}
           <Route
             path="/farmer/predict-price"
             element={
@@ -60,7 +108,7 @@ function App() {
             }
           />
 
-          {/* Buyer Routes */}
+          {/* Buyer */}
           <Route
             path="/buyer/dashboard"
             element={
@@ -78,7 +126,7 @@ function App() {
             }
           />
 
-          {/* Supplier Routes */}
+          {/* Supplier */}
           <Route
             path="/supplier/dashboard"
             element={
@@ -88,11 +136,11 @@ function App() {
             }
           />
 
-          {/* Catch all */}
-          <Route path="*" element={<Navigate to="/" />} />
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </AuthProvider>
-    </BrowserRouter>
+      </Router>
+    </AuthProvider>
   );
 }
 

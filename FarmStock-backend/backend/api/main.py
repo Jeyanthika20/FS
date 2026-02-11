@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException,Request
 from fastapi.middleware.cors import CORSMiddleware  
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
@@ -102,34 +102,87 @@ def get_markets_by_state():
 
 # ------------------- Auth -------------------
 
-@app.post("/register")
+# @app.post("/register")
+# def register(user: RegisterSchema, db: Session = Depends(get_db)):
+#     if db.query(User).filter(User.email == user.email).first():
+#         raise HTTPException(status_code=400, detail="User already exists")
+
+#     new_user = User(email=user.email, password=hash_password(user.password))
+#     db.add(new_user)
+#     db.commit()
+#     db.refresh(new_user)
+
+#     return {"message": "User registered successfully", "user_id": new_user.id}
+
+
+# @app.post("/login")
+# def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+#     user = db.query(User).filter(User.email == form_data.username).first()
+#     if not user or not verify_password(form_data.password, user.password):
+#         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+#     token = create_access_token({"id": user.id, "email": user.email, "role": user.role})
+
+#     return {
+#         "access_token": token,
+#         "token_type": "bearer",
+#         "user": {
+#             "id": user.id,
+#             "email": user.email,
+#             "role": user.role
+#         }
+#     }
+
+# ------------------- Auth -------------------
+
+@app.post("/api/auth/register")
 def register(user: RegisterSchema, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == user.email).first():
         raise HTTPException(status_code=400, detail="User already exists")
 
-    new_user = User(email=user.email, password=hash_password(user.password))
+    new_user = User(
+        email=user.email,
+        password=hash_password(user.password),
+        role=user.role.lower()
+    )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
 
-    return {"message": "User registered successfully", "user_id": new_user.id}
+    return {"success": True, "message": "Registration successful"}
 
 
-@app.post("/login")
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == form_data.username).first()
-    if not user or not verify_password(form_data.password, user.password):
+@app.post("/api/auth/login")
+def login(payload: dict, db: Session = Depends(get_db)):
+    email = payload.get("email")
+    password = payload.get("password")
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user or not verify_password(password, user.password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    token = create_access_token({"id": user.id, "email": user.email, "role": user.role})
+    token = create_access_token({
+        "sub": str(user.id),
+        "role": user.role
+    })
 
     return {
         "access_token": token,
-        "token_type": "bearer",
         "user": {
             "id": user.id,
             "email": user.email,
-            "role": user.role
+            "role": user.role,
+        }
+    }
+
+@app.get("/api/auth/verify")
+def verify_token(current_user: User = Depends(get_current_user)):
+    return {
+        "success": True,
+        "user": {
+            "id": current_user.id,
+            "email": current_user.email,
+            "role": current_user.role
         }
     }
 
