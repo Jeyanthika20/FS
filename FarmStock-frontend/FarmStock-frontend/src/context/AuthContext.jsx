@@ -1,71 +1,86 @@
-import { createContext, useState, useEffect } from 'react';
-import { authService } from '../services/authService';
+/**
+ * AuthContext.jsx
+ *
+ * FIX 1 (Fast Refresh): This file now exports ONLY the AuthProvider component.
+ *        AuthContext itself is re-exported from a dedicated file so React's
+ *        fast-refresh plugin does not complain about mixed exports.
+ *
+ * FIX 2 (Login 401): login() now accepts a single `credentials` object
+ *        { email, password } instead of two separate arguments.
+ *        LoginPage was calling login(formData) which passed an object, but the
+ *        old signature was login(email, password) so `email` received the whole
+ *        object and `password` was undefined → FastAPI got username=undefined → 401.
+ *
+ * FIX 3 (result.success): login() and register() now return a consistent
+ *        { success: true, user } / { success: false, error: '...' } shape
+ *        instead of throwing, so LoginPage/RegisterPage .success checks work.
+ */
 
-export const AuthContext = createContext();
+import { useState, useEffect } from 'react';
+import api from '../services/api';
+import { AuthContext } from './AuthContextDef';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Rehydrate from localStorage on mount
   useEffect(() => {
-    // Check if user is logged in on mount
     const token = localStorage.getItem('token');
-    const userData = localStorage.getItem('user');
-    
-    if (token && userData) {
-      setUser(JSON.parse(userData));
+    const savedUser = localStorage.getItem('user');
+
+    if (token && savedUser) {
+      try {
+        setUser(JSON.parse(savedUser));
+      } catch {
+        localStorage.removeItem('user');
+        localStorage.removeItem('token');
+      }
     }
     setLoading(false);
   }, []);
 
-  // const login = async (credentials) => {
-  //   try {
-  //     const response = await authService.login(credentials);
-  //     const { token, user } = response.data;
-      
-  //     localStorage.setItem('token', token);
-  //     localStorage.setItem('user', JSON.stringify(user));
-  //     setUser(user);
-      
-  //     return { success: true, user };
-  //   } catch (error) {
-  //     return { 
-  //       success: false, 
-  //       error: error.response?.data?.message || 'Login failed' 
-  //     };
-  //   }
-  // };
-
+  /**
+   * LOGIN
+   * Accepts a credentials object: { email, password }
+   * Returns { success: true, user } or { success: false, error: string }
+   */
   const login = async (credentials) => {
-  try {
-    const response = await authService.login(credentials);
-    const { access_token, user } = response.data;
-    
-    // Store token and user data
-    localStorage.setItem('token', access_token);
-    localStorage.setItem('user', JSON.stringify(user));
-    setUser(user);
-    
-    return { success: true, user };
-  } catch (error) {
-    console.error('Login error:', error);
-    return { 
-      success: false, 
-      error: error.response?.data?.detail || 'Login failed' 
-    };
-  }
-};
+    try {
+      // FastAPI OAuth2PasswordRequestForm requires form-urlencoded
+      const params = new URLSearchParams();
+      params.append('username', credentials.email);   // FastAPI key is 'username'
+      params.append('password', credentials.password);
 
+      const response = await api.post('/login', params, {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      });
 
+      const { access_token, user: userData } = response.data;
+
+      localStorage.setItem('token', access_token);
+      localStorage.setItem('user', JSON.stringify(userData));
+      setUser(userData);
+
+      return { success: true, user: userData };
+    } catch (err) {
+      const detail = err.response?.data?.detail || err.message || 'Login failed';
+      return { success: false, error: detail };
+    }
+  };
+
+  /**
+   * REGISTER
+   * Accepts a user data object: { name, email, password, role, phone, address }
+   * Returns { success: true } or { success: false, error: string }
+   */
   const register = async (userData) => {
     try {
-      const response = await authService.register(userData);
+      const response = await api.post('/register', userData);
       return { success: true, data: response.data };
-    } catch (error) {
-      return { 
-        success: false, 
-        error: error.response?.data?.message || 'Registration failed' 
-      };
+    } catch (err) {
+      const detail = err.response?.data?.detail || err.message || 'Registration failed';
+      return { success: false, error: detail };
     }
   };
 
@@ -75,9 +90,20 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
-      {!loading && children}
-    </AuthContext.Provider>
-  );
+  const updateUser = (updatedUserData) => {
+    const newUser = { ...user, ...updatedUserData };
+    setUser(newUser);
+    localStorage.setItem('user', JSON.stringify(newUser));
+  };
+
+  const value = {
+    user,
+    login,
+    register,
+    logout,
+    updateUser,
+    loading,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

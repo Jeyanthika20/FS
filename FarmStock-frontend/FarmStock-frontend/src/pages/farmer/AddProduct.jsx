@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Upload } from 'lucide-react';
+import { ArrowLeft, Upload, X, Image } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import api from '../../services/api';
 
 const AddProduct = () => {
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
   const [formData, setFormData] = useState({
     name: '',
     category: '',
@@ -16,8 +18,12 @@ const AddProduct = () => {
     unit: 'kg',
     description: '',
   });
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [showImageDialog, setShowImageDialog] = useState(false);
   const [loading, setLoading] = useState(false);
   const { t } = useTranslation();
+  
   const categories = [
     'Vegetables',
     'Fruits',
@@ -30,16 +36,75 @@ const AddProduct = () => {
 
   const units = ['kg', 'g', 'L', 'mL', 'piece', 'dozen', 'quintal', 'ton'];
 
+  const handleImageSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast.error('Please select an image file');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error('Image size should be less than 5MB');
+        return;
+      }
+      setSelectedImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+      setShowImageDialog(false);
+    }
+  };
+
+  const openImageDialog = () => {
+    setShowImageDialog(true);
+  };
+
+  const handleImageUploadClick = () => {
+    fileInputRef.current?.click();
+    setShowImageDialog(false);
+  };
+
+  const removeImage = () => {
+    setSelectedImage(null);
+    setImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
+    try {
+      const submitData = new FormData();
+      submitData.append('name', formData.name);
+      submitData.append('category', formData.category);
+      submitData.append('price', formData.price);
+      submitData.append('stock', formData.stock);
+      submitData.append('unit', formData.unit);
+      submitData.append('description', formData.description || '');
+      
+      if (selectedImage) {
+        submitData.append('image', selectedImage);
+      }
+
+      await api.post('/products/add', submitData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
       toast.success(t('messages.productAddedSuccess'));
       navigate('/farmer/products');
+    } catch (error) {
+      console.error('Error adding product:', error);
+      toast.error(error.response?.data?.detail || 'Failed to add product');
+    } finally {
       setLoading(false);
-    }, 1000);
+    }
   };
 
   const handleChange = (e) => {
@@ -72,13 +137,45 @@ const AddProduct = () => {
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Product Image
               </label>
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-primary-500 transition cursor-pointer">
-                <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-sm text-gray-600 mb-1">
-                  Click to upload or drag and drop
-                </p>
-                <p className="text-xs text-gray-500">PNG, JPG up to 5MB</p>
-              </div>
+              
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageSelect}
+                className="hidden"
+              />
+
+              {/* Image Preview or Upload Button */}
+              {imagePreview ? (
+                <div className="relative">
+                  <img 
+                    src={imagePreview} 
+                    alt="Product preview" 
+                    className="w-full h-64 object-cover rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    onClick={removeImage}
+                    className="absolute top-2 right-2 bg-red-500 text-white p-2 rounded-full hover:bg-red-600 transition"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openImageDialog}
+                  className="w-full border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-primary-500 transition cursor-pointer"
+                >
+                  <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                  <p className="text-sm text-gray-600 mb-1">
+                    Click to upload or drag and drop
+                  </p>
+                  <p className="text-xs text-gray-500">PNG, JPG up to 5MB</p>
+                </button>
+              )}
             </div>
 
             {/* Product Name */}
@@ -204,6 +301,45 @@ const AddProduct = () => {
             </div>
           </form>
         </div>
+
+        {/* Image Upload Dialog */}
+        {showImageDialog && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+              <div className="flex justify-between items-start mb-6">
+                <h2 className="text-xl font-bold text-gray-900">Upload Product Image</h2>
+                <button 
+                  onClick={() => setShowImageDialog(false)} 
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <button
+                  onClick={handleImageUploadClick}
+                  className="w-full flex items-center justify-center space-x-3 bg-primary-600 text-white py-4 rounded-lg hover:bg-primary-700 transition"
+                >
+                  <Image className="w-6 h-6" />
+                  <span className="font-semibold">Choose from Device</span>
+                </button>
+
+                <div className="text-center text-sm text-gray-500">
+                  <p>Supported formats: PNG, JPG, JPEG</p>
+                  <p>Maximum size: 5MB</p>
+                </div>
+
+                <button
+                  onClick={() => setShowImageDialog(false)}
+                  className="w-full bg-gray-100 text-gray-700 py-3 rounded-lg hover:bg-gray-200 transition font-semibold"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );

@@ -1,34 +1,231 @@
-from pydantic import BaseModel, Field, EmailStr
-from datetime import datetime
+# from pydantic import BaseModel, EmailStr
+# from datetime import datetime
+# from typing import Optional
 
-# -------- Auth --------
+
+# class RegisterSchema(BaseModel):
+#     email: EmailStr
+#     password: str
+#     role: str = "farmer"
+#     name: Optional[str] = None
+#     phone: Optional[str] = None
+#     address: Optional[str] = None
+
+
+# class PredictSchema(BaseModel):
+#     state: str
+#     market: str
+#     commodity: str
+#     month: int
+#     year: int
+#     quantity: float
+
+
+# class ProductCreate(BaseModel):
+#     name: str
+#     category: str
+#     price: float
+#     stock: float
+#     unit: str = "kg"
+#     description: Optional[str] = None
+#     image_url: Optional[str] = None
+
+
+# class ProductOut(BaseModel):
+#     id: int
+#     name: str
+#     category: Optional[str] = None
+#     price: Optional[float] = None
+#     stock: Optional[float] = None
+#     unit: Optional[str] = None
+#     description: Optional[str] = None
+#     image_url: Optional[str] = None
+#     quantity: float
+#     predicted_price: float
+#     farmer_id: int
+#     created_at: datetime
+
+#     class Config:
+#         from_attributes = True
+
+
+# class ProductFull(ProductOut):
+#     farmer: "UserOut"
+
+#     class Config:
+#         from_attributes = True
+
+
+# class UserOut(BaseModel):
+#     id: int
+#     email: str
+#     role: str
+#     name: Optional[str] = None
+#     phone: Optional[str] = None
+#     address: Optional[str] = None
+   
+
+#     class Config:
+#         from_attributes = True
+
+
+# class UserUpdateSchema(BaseModel):
+#     name: Optional[str] = None
+#     phone: Optional[str] = None
+#     address: Optional[str] = None
+#     bio: Optional[str] = None
+#     location: Optional[str] = None
+
+
+# class OrderOut(BaseModel):
+#     id: int
+#     product_id: int
+#     buyer_id: int
+#     quantity: float
+#     total_price: float
+#     status: str
+#     created_at: datetime
+
+#     class Config:
+#         from_attributes = True
+
+
+# class NotificationOut(BaseModel):
+#     id: int
+#     user_id: int
+#     title: str
+#     message: str
+#     type: str
+#     read: bool
+#     link: Optional[str] = None
+#     created_at: datetime
+
+#     class Config:
+#         from_attributes = True
+
+
+# class NotificationCreate(BaseModel):
+#     user_id: int
+#     title: str
+#     message: str
+#     type: str
+#     link: Optional[str] = None
+
+# ------------------NEW----------------------
+
+from pydantic import BaseModel, EmailStr
+from datetime import datetime
+from typing import Optional
+
 
 class RegisterSchema(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=6)
+    password: str
+    role: str = "farmer"
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
 
-class TokenSchema(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-
-# -------- Prediction Input --------
 
 class PredictSchema(BaseModel):
-    state: str = Field(min_length=2)
-    market: str = Field(min_length=2)
-    commodity: str = Field(min_length=2)
-    month: int = Field(ge=1, le=12)
-    year: int = Field(ge=2000, le=2100)
-    quantity: float = Field(gt=0, lt=1_000_000)
+    state: str
+    market: str
+    commodity: str
+    month: int
+    year: int
+    quantity: float
 
-# -------- Product Output --------
+
+class ProductCreate(BaseModel):
+    name: str
+    category: str
+    price: float
+    stock: float
+    unit: str = "kg"
+    description: Optional[str] = None
+    image_url: Optional[str] = None
+
 
 class ProductOut(BaseModel):
     id: int
     name: str
+    category: Optional[str] = None
+    price: Optional[float] = None
+    stock: Optional[float] = None
+    unit: Optional[str] = None
+    description: Optional[str] = None
+    image_url: Optional[str] = None
     quantity: float
     predicted_price: float
+    farmer_id: int
     created_at: datetime
 
     class Config:
-        from_attributes = True  # Pydantic v2 compatibility
+        from_attributes = True
+
+
+class ProductFull(ProductOut):
+    farmer: "UserOut"
+
+    class Config:
+        from_attributes = True
+
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+    role: str
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
+    location: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UserUpdateSchema(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    bio: Optional[str] = None
+    location: Optional[str] = None
+
+
+class OrderOut(BaseModel):
+    id: int
+    product_id: int
+    buyer_id: int
+    quantity: float
+    total_price: float
+    status: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class NotificationOut(BaseModel):
+    id: int
+    user_id: int
+    title: str
+    message: str
+    type: str
+    read: bool
+    link: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class NotificationCreate(BaseModel):
+    user_id: int
+    title: str
+    message: str
+    type: str
+    link: Optional[str] = None
+

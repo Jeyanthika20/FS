@@ -1,27 +1,37 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { useTranslation } from 'react-i18next'; // Add this
+import { useTranslation } from 'react-i18next';
 import { 
   Sprout, 
-  Bell, 
   User, 
   LogOut, 
   Settings, 
   Menu
 } from 'lucide-react';
 import { getInitials } from '../../utils/helpers';
-import LanguageSwitcher from '../common/LanguageSwitcher'; // Add this
+import LanguageSwitcher from '../common/LanguageSwitcher';
+import NotificationDropdown from '../notifications/NotificationDropdown';
 
 const Navbar = ({ onMenuClick }) => {
   const { user, logout } = useAuth();
-  const { t } = useTranslation(); // Add this
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
 
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  const handleProfileClick = () => {
+    navigate('/profile');
+    setShowDropdown(false);
+  };
+
+  const handleSettingsClick = () => {
+    navigate('/settings');
+    setShowDropdown(false);
   };
 
   return (
@@ -50,14 +60,11 @@ const Navbar = ({ onMenuClick }) => {
 
         {/* Right Section */}
         <div className="flex items-center space-x-3">
-          {/* Language Switcher - ADD THIS */}
+          {/* Language Switcher */}
           <LanguageSwitcher />
 
           {/* Notifications */}
-          <button className="relative p-2 rounded-lg hover:bg-gray-100 transition">
-            <Bell className="w-6 h-6 text-gray-600" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-          </button>
+          <NotificationDropdown />
 
           {/* User Dropdown */}
           <div className="relative">
@@ -89,12 +96,18 @@ const Navbar = ({ onMenuClick }) => {
                     <p className="text-xs text-gray-500">{user?.email}</p>
                   </div>
                   
-                  <button className="flex items-center space-x-3 px-4 py-2 hover:bg-gray-50 transition w-full text-left">
+                  <button 
+                    onClick={handleProfileClick}
+                    className="flex items-center space-x-3 px-4 py-2 hover:bg-gray-50 transition w-full text-left"
+                  >
                     <User className="w-4 h-4 text-gray-600" />
                     <span className="text-sm text-gray-700">{t('common.profile')}</span>
                   </button>
                   
-                  <button className="flex items-center space-x-3 px-4 py-2 hover:bg-gray-50 transition w-full text-left">
+                  <button 
+                    onClick={handleSettingsClick}
+                    className="flex items-center space-x-3 px-4 py-2 hover:bg-gray-50 transition w-full text-left"
+                  >
                     <Settings className="w-4 h-4 text-gray-600" />
                     <span className="text-sm text-gray-700">{t('common.settings')}</span>
                   </button>
