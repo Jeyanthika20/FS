@@ -12,13 +12,14 @@ import uuid
 from typing import Optional
 
 from api.database import SessionLocal, engine, Base
-from api.models import User, Product, Order, Notification
+from api.models import User, Product, Order, Notification, Cart, Wishlist
 from api.auth import hash_password, verify_password, create_access_token
 from api.deps import get_current_user, get_db
 from api.schemas import (
     RegisterSchema, PredictSchema, ProductOut,
     UserOut, ProductFull, ProductCreate, OrderOut,
-    NotificationOut, NotificationCreate, UserUpdateSchema
+    NotificationOut, NotificationCreate, UserUpdateSchema,
+    WishlistCreate, WishlistOut, CartCreate, CartUpdate, CartOut
 )
 from api.normalization import normalize_state, normalize_market, normalize_commodity
 
@@ -271,12 +272,16 @@ async def upload_avatar(
 
 # ------------------- Prediction -------------------
 
-@app.post("/predict-price", response_model=ProductOut)
+@app.post("/predict-price")
 def predict_price(
     payload: PredictSchema,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """
+    Predict crop price WITHOUT saving to database.
+    Returns only the prediction result.
+    """
     # Normalize user input
     state = normalize_state(payload.state)
     market = normalize_market(payload.market)
@@ -305,17 +310,16 @@ def predict_price(
         logger.error(f"Prediction failed: {e}")
         raise HTTPException(status_code=500, detail="Prediction failed")
 
-    product = Product(
-        name=commodity,
-        quantity=payload.quantity,
-        predicted_price=predicted_price,
-        farmer_id=current_user.id
-    )
-    db.add(product)
-    db.commit()
-    db.refresh(product)
-
-    return product
+    # Return prediction WITHOUT saving to database
+    return {
+        "commodity": commodity,
+        "state": state,
+        "market": market,
+        "predicted_price": predicted_price,
+        "quantity": payload.quantity,
+        "month": payload.month,
+        "year": payload.year
+    }
 
 # ------------------- Products CRUD -------------------
 
@@ -710,4 +714,331 @@ def get_farmer_analytics(
         "total_revenue": total_revenue,
         "delivered_orders": delivered_orders,
         "total_orders": len(orders),
+    }
+
+
+# ------------------- Wishlist -------------------
+
+@app.post("/wishlist/add")
+def add_to_wishlist(
+    product_id: int = Body(..., embed=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Add a product to user's wishlist"""
+    from api.models import Wishlist
+    
+    if current_user.role != "buyer":
+        raise HTTPException(status_code=403, detail="Only buyers can add to wishlist")
+    
+    # Check if product exists
+    product = db.query(Product).filter(Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    
+    # Check if already in wishlist
+    existing = db.query(Wishlist).filter(
+        Wishlist.user_id == current_user.id,
+        Wishlist.product_id == product_id
+    ).first()
+    
+    if existing:
+        return {"message": "Product already in wishlist", "wishlist_id": existing.id}
+    
+    # Add to wishlist
+    wishlist_item = Wishlist(
+        user_id=current_user.id,
+        product_id=product_id
+    )
+    db.add(wishlist_item)
+    db.commit()
+    db.refresh(wishlist_item)
+    
+    return {"message": "Added to wishlist", "wishlist_id": wishlist_item.id}
+
+
+@app.delete("/wishlist/remove/{product_id}")
+def remove_from_wishlist(
+    product_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Remove a product from user's wishlist"""
+    from api.models import Wishlist
+    
+    wishlist_item = db.query(Wishlist).filter(
+        Wishlist.user_id == current_user.id,
+        Wishlist.product_id == product_id
+    ).first()
+    
+    if not wishlist_item:
+        raise HTTPException(status_code=404, detail="Product not in wishlist")
+    
+    db.delete(wishlist_item)
+    db.commit()
+    
+    return {"message": "Removed from wishlist"}
+
+
+@app.get("/wishlist")
+def get_wishlist(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get user's wishlist with product details"""
+    from api.models import Wishlist
+    
+    wishlist_items = db.query(Wishlist).filter(
+        Wishlist.user_id == current_user.id
+    ).all()
+    
+    result = []
+    for item in wishlist_items:
+        product = db.query(Product).filter(Product.id == item.product_id).first()
+        if product:
+            farmer = db.query(User).filter(User.id == product.farmer_id).first()
+            result.append({
+                "wishlist_id": item.id,
+                "product": {
+                    "id": product.id,
+                    "name": product.name,
+                    "category": product.category,
+                    "price": product.price or product.predicted_price,
+                    "unit": product.unit,
+                    "image_url": product.image_url,
+                    "description": product.description,
+                    "stock": product.stock,
+                    "farmer_name": farmer.name if farmer else "Unknown"
+                },
+                "added_at": item.created_at
+            })
+    
+    return result
+
+
+# ------------------- Cart -------------------
+
+@app.post("/cart/add")
+def add_to_cart(
+    product_id: int = Body(...),
+    quantity: float = Body(1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Add a product to user's cart"""
+    from api.models import Cart
+    
+    if current_user.role != "buyer":
+        raise HTTPException(status_code=403, detail="Only buyers can add to cart")
+    
+    # Check if product exists
+    product = db.query(Product).filter(Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    
+    # Check if already in cart
+    existing = db.query(Cart).filter(
+        Cart.user_id == current_user.id,
+        Cart.product_id == product_id
+    ).first()
+    
+    if existing:
+        # Update quantity
+        existing.quantity += quantity
+        db.commit()
+        db.refresh(existing)
+        return {"message": "Cart updated", "cart_id": existing.id, "quantity": existing.quantity}
+    
+    # Add to cart
+    cart_item = Cart(
+        user_id=current_user.id,
+        product_id=product_id,
+        quantity=quantity
+    )
+    db.add(cart_item)
+    db.commit()
+    db.refresh(cart_item)
+    
+    return {"message": "Added to cart", "cart_id": cart_item.id}
+
+
+@app.put("/cart/update/{cart_id}")
+def update_cart_quantity(
+    cart_id: int,
+    quantity: float = Body(..., embed=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update cart item quantity"""
+    from api.models import Cart
+    
+    cart_item = db.query(Cart).filter(
+        Cart.id == cart_id,
+        Cart.user_id == current_user.id
+    ).first()
+    
+    if not cart_item:
+        raise HTTPException(status_code=404, detail="Cart item not found")
+    
+    if quantity <= 0:
+        db.delete(cart_item)
+        db.commit()
+        return {"message": "Item removed from cart"}
+    
+    cart_item.quantity = quantity
+    db.commit()
+    db.refresh(cart_item)
+    
+    return {"message": "Cart updated", "quantity": cart_item.quantity}
+
+
+@app.delete("/cart/remove/{cart_id}")
+def remove_from_cart(
+    cart_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Remove an item from cart"""
+    from api.models import Cart
+    
+    cart_item = db.query(Cart).filter(
+        Cart.id == cart_id,
+        Cart.user_id == current_user.id
+    ).first()
+    
+    if not cart_item:
+        raise HTTPException(status_code=404, detail="Cart item not found")
+    
+    db.delete(cart_item)
+    db.commit()
+    
+    return {"message": "Removed from cart"}
+
+
+@app.get("/cart")
+def get_cart(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get user's cart with product details"""
+    from api.models import Cart
+    
+    cart_items = db.query(Cart).filter(
+        Cart.user_id == current_user.id
+    ).all()
+    
+    result = []
+    total_price = 0
+    
+    for item in cart_items:
+        product = db.query(Product).filter(Product.id == item.product_id).first()
+        if product:
+            farmer = db.query(User).filter(User.id == product.farmer_id).first()
+            item_price = (product.price or product.predicted_price) * item.quantity
+            total_price += item_price
+            
+            result.append({
+                "cart_id": item.id,
+                "product": {
+                    "id": product.id,
+                    "name": product.name,
+                    "category": product.category,
+                    "price": product.price or product.predicted_price,
+                    "unit": product.unit,
+                    "image_url": product.image_url,
+                    "description": product.description,
+                    "stock": product.stock,
+                    "farmer_name": farmer.name if farmer else "Unknown"
+                },
+                "quantity": item.quantity,
+                "item_total": item_price,
+                "added_at": item.created_at
+            })
+    
+    return {
+        "items": result,
+        "total_items": len(result),
+        "total_price": total_price
+    }
+
+
+@app.post("/cart/place-order")
+def place_order_from_cart(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Place orders for all items in cart"""
+    from api.models import Cart
+    
+    if current_user.role != "buyer":
+        raise HTTPException(status_code=403, detail="Only buyers can place orders")
+    
+    cart_items = db.query(Cart).filter(Cart.user_id == current_user.id).all()
+    
+    if not cart_items:
+        raise HTTPException(status_code=400, detail="Cart is empty")
+    
+    orders_created = []
+    
+    for cart_item in cart_items:
+        product = db.query(Product).filter(Product.id == cart_item.product_id).first()
+        
+        if not product:
+            continue
+        
+        # Check stock
+        if product.stock is not None and product.stock < cart_item.quantity:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Insufficient stock for {product.name}. Available: {product.stock}"
+            )
+        
+        # Create order
+        total = (product.price or product.predicted_price) * cart_item.quantity
+        order = Order(
+            product_id=product.id,
+            buyer_id=current_user.id,
+            quantity=cart_item.quantity,
+            total_price=total,
+            status="pending"
+        )
+        db.add(order)
+        
+        # Reduce stock
+        if product.stock is not None:
+            product.stock -= cart_item.quantity
+            product.quantity -= cart_item.quantity
+        
+        # Delete cart item
+        db.delete(cart_item)
+        
+        # Create notification for farmer
+        farmer = db.query(User).filter(User.id == product.farmer_id).first()
+        if farmer:
+            create_notification(
+                db=db,
+                user_id=farmer.id,
+                title="New Order Received!",
+                message=f"{current_user.name or 'A buyer'} ordered {cart_item.quantity} {product.unit} of {product.name}",
+                notification_type="order",
+                link=f"/farmer/orders"
+            )
+        
+        orders_created.append(order.id)
+    
+    db.commit()
+    
+    # Create notification for buyer
+    create_notification(
+        db=db,
+        user_id=current_user.id,
+        title="Orders Placed Successfully!",
+        message=f"You have successfully placed {len(orders_created)} order(s)",
+        notification_type="order",
+        link=f"/buyer/orders"
+    )
+    
+    return {
+        "message": f"Successfully placed {len(orders_created)} order(s)",
+        "order_ids": orders_created
     }

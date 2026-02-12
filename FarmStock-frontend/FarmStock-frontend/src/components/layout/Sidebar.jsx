@@ -12,8 +12,8 @@ import {
   X,
   TrendingUp,
   Truck,
-  Users,
-  Heart
+  Heart,
+  ShoppingBag
 } from 'lucide-react';
 
 const Sidebar = ({ isOpen, onClose }) => {
@@ -22,20 +22,21 @@ const Sidebar = ({ isOpen, onClose }) => {
   const location = useLocation();
 
   const farmerMenuItems = [
-    { icon: LayoutDashboard, label: t('menu.dashboard'),   path: '/farmer/dashboard' },
-    { icon: Package,         label: t('menu.myProducts'),  path: '/farmer/products' },
-    { icon: Plus,            label: t('menu.addProduct'),  path: '/farmer/add-product' },
-    { icon: TrendingUp,      label: 'Predict Price',        path: '/farmer/predict-price' },
-    { icon: ShoppingCart,    label: t('menu.orders'),       path: '/farmer/orders' },
-    { icon: BarChart3,       label: t('menu.analytics'),    path: '/farmer/analytics' },
-    { icon: MessageSquare,   label: t('menu.messages'),     path: '/farmer/messages' },
+    { icon: LayoutDashboard, label: t('menu.dashboard'),    path: '/farmer/dashboard' },
+    { icon: Package,         label: t('menu.myProducts'),   path: '/farmer/products' },
+    { icon: Plus,            label: t('menu.addProduct'),   path: '/farmer/add-product' },
+    { icon: TrendingUp,      label: 'Predict Price',         path: '/farmer/predict-price' },
+    { icon: ShoppingCart,    label: t('menu.orders'),        path: '/farmer/orders' },
+    { icon: BarChart3,       label: t('menu.analytics'),     path: '/farmer/analytics' },
+    { icon: MessageSquare,   label: t('menu.messages'),      path: '/farmer/messages' },
   ];
 
   const buyerMenuItems = [
     { icon: LayoutDashboard, label: t('menu.dashboard'),    path: '/buyer/dashboard' },
     { icon: Store,           label: t('menu.marketplace'),  path: '/buyer/marketplace' },
-    { icon: ShoppingCart,    label: t('menu.myOrders'),     path: '/buyer/orders' },
+    { icon: ShoppingBag,     label: t('menu.cart'),         path: '/buyer/cart' },
     { icon: Heart,           label: t('menu.wishlist'),     path: '/buyer/wishlist' },
+    { icon: ShoppingCart,    label: t('menu.myOrders'),     path: '/buyer/orders' },
     { icon: MessageSquare,   label: t('menu.messages'),     path: '/buyer/messages' },
   ];
 

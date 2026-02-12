@@ -182,10 +182,19 @@ const MyProducts = () => {
                   <div className="flex items-start justify-between mb-4">
                     <div className="text-5xl">
                       {product.image_url ? (
-                        <img src={product.image_url} alt={product.name} className="w-16 h-16 object-cover rounded" />
+                        <img 
+                          src={`http://localhost:8000${product.image_url}`} 
+                          alt={product.name} 
+                          className="w-16 h-16 object-cover rounded"
+                          onError={(e) => {
+                            e.target.style.display = 'none';
+                            e.target.nextSibling.style.display = 'block';
+                          }}
+                        />
                       ) : (
-                        '📦'
+                        <span>📦</span>
                       )}
+                      <span style={{ display: 'none' }}>📦</span>
                     </div>
                     
                     <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusClass(product.stock)}`}>
@@ -264,7 +273,12 @@ const MyProducts = () => {
                 </div>
                 
                 {selectedProduct.image_url && (
-                  <img src={selectedProduct.image_url} alt={selectedProduct.name} className="w-full h-64 object-cover rounded-lg mb-6" />
+                  <img 
+                    src={`http://localhost:8000${selectedProduct.image_url}`} 
+                    alt={selectedProduct.name} 
+                    className="w-full h-64 object-cover rounded-lg mb-6"
+                    onError={(e) => e.target.style.display = 'none'}
+                  />
                 )}
                 
                 <div className="space-y-4">
